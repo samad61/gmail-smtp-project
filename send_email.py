@@ -3,31 +3,39 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
+from email.utils import parseaddr
 
-# Gmail credentials from GitHub Secrets
 EMAIL = os.environ["EMAIL_USER"]
 APP_PASSWORD = os.environ["EMAIL_PASSWORD"]
 
-# Multiple recipients
 RECIPIENTS = [
-    "mrahman61@gmail.com",
-    "akbarali660az@gmail.com"
+    item.strip()
+    for item in os.environ["RECIPIENTS"].split(",")
+    if item.strip()
 ]
 
-# Email content
-SUBJECT = "Important Notification"
+SUBJECT = os.environ["EMAIL_SUBJECT"]
+BODY = os.environ["EMAIL_BODY"]
 
-BODY = """
-Hello,
-
-This is an automated email sent using Python
-and GitHub Actions.
-
-Thank you!
-"""
+def valid_email(address):
+    return (
+        parseaddr(address)[1] == address
+        and "@" in address
+        and len(address) <= 254
+    )
 
 def send_emails():
+    if not RECIPIENTS:
+        raise ValueError("No recipients provided")
+
+    if len(RECIPIENTS) > 20:
+        raise ValueError("Maximum 20 recipients allowed")
+
+    if any(not valid_email(r) for r in RECIPIENTS):
+        raise ValueError("Invalid recipient email address")
+
     context = ssl.create_default_context()
+    failures = []
 
     with smtplib.SMTP_SSL(
         "smtp.gmail.com",
@@ -37,9 +45,7 @@ def send_emails():
     ) as server:
 
         print("Connecting to Gmail SMTP...")
-
         server.login(EMAIL, APP_PASSWORD)
-
         print("Gmail authentication successful!")
 
         for recipient in RECIPIENTS:
@@ -49,11 +55,25 @@ def send_emails():
             msg["To"] = recipient
             msg.set_content(BODY)
 
-            server.send_message(msg)
+            try:
+                refused = server.send_message(msg)
 
-            print(f"Email sent successfully to {recipient}")
+                if refused:
+                    failures.append(recipient)
+                    print(f"Rejected: {recipient}")
+                else:
+                    print(f"Sent successfully: {recipient}")
 
-    print("All emails processed!")
+            except Exception as error:
+                failures.append(recipient)
+                print(f"Failed: {recipient}: {error}")
+
+    if failures:
+        raise RuntimeError(
+            "Some emails failed: " + ", ".join(failures)
+        )
+
+    print("All emails sent successfully!")
 
 if __name__ == "__main__":
     send_emails()
