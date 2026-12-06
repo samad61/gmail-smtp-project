@@ -39,7 +39,4 @@ jobs:
         env:
           EMAIL_USER: ${{ secrets.EMAIL_USER }}
           EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
-          RECIPIENTS: ${{ inputs.recipients }}
-          EMAIL_SUBJECT: ${{ inputs.subject }}
-          EMAIL_BODY: ${{ inputs.message }}
         run: python send_email.py
