@@ -1,57 +1,61 @@
 
-import os
-import smtplib
-import ssl
-from email.message import EmailMessage
-from email.utils import parseaddr
-
-EMAIL = os.environ["EMAIL_USER"]
-APP_PASSWORD = os.environ["EMAIL_PASSWORD"]
-
-RECIPIENTS = [
-    item.strip()
-    for item in os.environ["RECIPIENTS"].split(",")
-    if item.strip()
-]
-
-SUBJECT = os.environ["EMAIL_SUBJECT"]
-BODY = os.environ["EMAIL_BODY"]
-
-def valid_email(address):
-    return (
-        parseaddr(address)[1] == address
-        and "@" in address
-        and len(address) <= 254
-    )
-
 def send_emails():
+    if not EMAIL or not APP_PASSWORD:
+        raise ValueError("Gmail credentials are missing")
+
+    # Remove accidental spaces from copied App Password
+    password = "".join(APP_PASSWORD.split())
+
+    if len(password) != 16:
+        raise ValueError(
+            "Google App Password should contain 16 characters. "
+            "Check your GitHub EMAIL_PASSWORD secret."
+        )
+
     if not RECIPIENTS:
         raise ValueError("No recipients provided")
 
     if len(RECIPIENTS) > 20:
         raise ValueError("Maximum 20 recipients allowed")
 
-    if any(not valid_email(r) for r in RECIPIENTS):
-        raise ValueError("Invalid recipient email address")
-
     context = ssl.create_default_context()
     failures = []
 
-    with smtplib.SMTP_SSL(
+    print("Connecting to Gmail SMTP using STARTTLS...")
+
+    with smtplib.SMTP(
         "smtp.gmail.com",
-        465,
-        context=context,
+        587,
         timeout=30
     ) as server:
 
-        print("Connecting to Gmail SMTP...")
-        server.login(EMAIL, APP_PASSWORD)
-        print("Gmail authentication successful!")
+        server.ehlo()
+        server.starttls(context=context)
+        server.ehlo()
+
+        print("TLS connection successful.")
+
+        try:
+            server.login(EMAIL.strip(), password)
+            print("Gmail authentication successful!")
+
+        except smtplib.SMTPAuthenticationError as error:
+            raise RuntimeError(
+                "Gmail rejected authentication. "
+                "Check your Gmail address and App Password."
+            ) from error
+
+        except smtplib.SMTPServerDisconnected as error:
+            raise RuntimeError(
+                "Gmail disconnected during authentication. "
+                "Check App Password, Google account restrictions, "
+                "and SMTP access."
+            ) from error
 
         for recipient in RECIPIENTS:
             msg = EmailMessage()
             msg["Subject"] = SUBJECT
-            msg["From"] = EMAIL
+            msg["From"] = EMAIL.strip()
             msg["To"] = recipient
             msg.set_content(BODY)
 
@@ -70,10 +74,7 @@ def send_emails():
 
     if failures:
         raise RuntimeError(
-            "Some emails failed: " + ", ".join(failures)
+            "Failed recipients: " + ", ".join(failures)
         )
 
     print("All emails sent successfully!")
-
-if __name__ == "__main__":
-    send_emails()
