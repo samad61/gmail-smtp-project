@@ -10,9 +10,8 @@ APP_PASSWORD = os.environ["EMAIL_PASSWORD"]
 
 # Multiple recipients
 RECIPIENTS = [
-    "person1@example.com",
-    "person2@example.com",
-    "person3@example.com"
+    "mrahman61@gmail.com",
+    "akbarali660az@gmail.com"
 ]
 
 # Email content
