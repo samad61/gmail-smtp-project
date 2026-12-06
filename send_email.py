@@ -61,6 +61,7 @@ def send_emails():
 
             try:
                 refused = server.send_message(msg)
+                print(f"SMTP accepted email for: {recipient}")
 
                 if refused:
                     failures.append(recipient)
